@@ -1,4 +1,4 @@
-import type { AiHealth, Health, Job, Media, Project } from "./types";
+import type { AiHealth, Analysis, Health, Job, Media, Project } from "./types";
 
 const API = "/api";
 
@@ -27,6 +27,12 @@ export const api = {
     create: (name: string) => req<Project>("/projects", jsonBody({ name })),
   },
   assets: (projectId: string) => req<Media[]>(`/projects/${projectId}/assets`),
+  reference: {
+    list: (projectId: string) => req<Media[]>(`/projects/${projectId}/reference`),
+    analyze: (projectId: string, referenceId?: string) =>
+      req<Job>(`/projects/${projectId}/analyze`, jsonBody({ reference_id: referenceId ?? null })),
+    analysis: (projectId: string) => req<Analysis | null>(`/projects/${projectId}/analysis`),
+  },
   upload: {
     reference: (projectId: string, file: File) => {
       const fd = new FormData();

@@ -3,7 +3,7 @@
 Ứng dụng local-first: phân tích video mẫu, quản lý nguyên liệu, so khớp cảnh và dựng video mới bằng FFmpeg.
 Mặc định **code-first** (không cần API key). AI là tùy chọn và chỉ chạy ở AI Service.
 
-> Trạng thái hiện tại: **Giai đoạn 1** — khung dự án, backend, AI Service, giao diện cơ bản và job đọc metadata thật.
+> Trạng thái hiện tại: **Giai đoạn 2** — đã có Video Analyzer chạy bằng OpenCV/FFmpeg, tạo storyboard thật. AI là tùy chọn.
 
 ## Yêu cầu
 
@@ -87,14 +87,25 @@ API key **không bao giờ** được gửi xuống frontend. Endpoint `/health`
 - Tạo/sửa/xem project; upload video mẫu và nhiều nguyên liệu theo chunk 1 MB.
 - Job `probe_video`: tính SHA-256 và đọc fps / số frame / kích thước / thời lượng bằng OpenCV — dữ liệu thật, không giả lập.
 - Tiến trình SSE realtime + nút hủy job (terminate subprocess khi có).
-- Giao diện dark 8 trang; Dashboard và Assets dùng dữ liệu thật từ API; các trang còn lại hiển thị trạng thái "chưa triển khai" trung thực.
+- Giao diện dark 8 trang; Dashboard và Assets dùng dữ liệu thật từ API.
 - AI Service với provider abstraction; mặc định không gọi AI.
+
+## Giai đoạn 2 đã có
+
+- `POST /api/projects/{id}/analyze` → job `analyze_reference`, lưu `analyses.payload_json` + `analysis.json`.
+- Metadata: thời lượng, FPS, số frame, độ phân giải, tỷ lệ (OpenCV).
+- Phát hiện cảnh: lấy mẫu 5 frame/giây, kết hợp khác biệt pixel + histogram, ngưỡng thích ứng, tối thiểu 0.6s/cảnh.
+- Chuyển động camera: Lucas–Kanade trên ảnh 160×90 → `static / pan / tilt / zoom / camera_move`.
+- Âm thanh: FFmpeg giải mã PCM mono 16 kHz theo file → RMS, im lặng, onset, BPM ước lượng, phân loại `speech_likely / music_likely / unknown` (chỉ là proxy).
+- Storyboard + 6 giai đoạn: cảnh đầu = Hook, cảnh cuối = CTA, các cảnh giữa chia theo tỷ lệ; ưu tiên cảnh zoom/ít chuyển động cho "illustration" và năng lượng cao nhất cho "climax".
+- Ảnh bằng chứng mỗi cảnh được lưu và phục vụ qua `/media/...`.
+- AI (khi bật): Whisper transcript + VLM mô tả cảnh/đối tượng/hành động/chữ, tối đa `AI_MAX_CAPTIONS_PER_ANALYSIS` (mặc định 8) để tiết kiệm chi phí. Khi tắt, field AI ghi rõ `disabled_no_ai` — không hiển thị dữ liệu giả.
+- Trang "Video mẫu & Phân tích" hiển thị storyboard, stage, ảnh cảnh và trạng thái nguồn.
 
 ## Chưa có (các giai đoạn sau)
 
 | GĐ | Nội dung |
 |---|---|
-| 2 | Analyzer: phát hiện cảnh, storyboard, giai đoạn Hook/CTA, âm thanh |
 | 3 | Asset Manager: tách cảnh, thumbnail, tìm kiếm, yêu thích |
 | 4 | AI Matching: embedding + hybrid scoring + duyệt/thay cảnh |
 | 5 | Editor + Export: FFmpeg filter_complex, proxy, phụ đề, nhạc, 4 tỷ lệ |

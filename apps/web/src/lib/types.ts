@@ -53,3 +53,61 @@ export interface JobEvent {
   message?: string;
   result?: unknown;
 }
+
+export interface Scene {
+  id: string;
+  index: number;
+  start: number;
+  end: number;
+  duration: number;
+  stage: string | null;
+  transition_in: string;
+  visual: Record<string, number | null>;
+  motion: { type: string; magnitude: number; zoom_ratio: number | null };
+  objects: Array<{ name: string }> | null;
+  actions: string[] | null;
+  caption: string | null;
+  on_screen_text: string | null;
+  ai_status: string;
+  confidence: number | null;
+  evidence_frame: string | null;
+}
+
+export interface Stage {
+  name: string;
+  start: number;
+  end: number;
+  scene_ids: string[];
+  rationale: string;
+}
+
+export interface Analysis {
+  version: number;
+  project_id: string;
+  reference_id: string;
+  meta: {
+    duration_sec: number;
+    fps: number | null;
+    frame_count: number;
+    width: number;
+    height: number;
+    aspect: string | null;
+  };
+  scenes: Scene[];
+  stages: Stage[];
+  audio: {
+    source: string;
+    duration_sec: number;
+    rms_mean: number;
+    rms_peak: number;
+    silence_ratio: number;
+    onset_count: number;
+    bpm: number | null;
+    sound_type_proxy: string;
+    transcript: Array<{ start: number | null; end: number | null; text: string }> | null;
+    transcript_status: string;
+  };
+  storyboard: unknown[];
+  sources: Record<string, string>;
+  generated_at: string;
+}

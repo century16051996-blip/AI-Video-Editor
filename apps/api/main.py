@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .db.database import init_db
 from .services.job_runner import get_runner
-from .routers import jobs, projects, system, uploads
+from .routers import jobs, projects, reference, system, uploads
 
 init_db(settings.db_path)
 runner = get_runner()
@@ -33,6 +34,8 @@ app.include_router(system.router, prefix="/api")
 app.include_router(projects.router, prefix="/api/projects")
 app.include_router(uploads.router, prefix="/api/projects")
 app.include_router(jobs.router, prefix="/api/jobs")
+app.include_router(reference.router, prefix="/api/projects")
+app.mount("/media", StaticFiles(directory=settings.storage_dir), name="media")
 
 
 @app.get("/")

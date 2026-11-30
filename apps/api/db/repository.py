@@ -157,3 +157,41 @@ def finish_job(job_id: str, status: str, result: dict | None = None, error: str 
         error=error,
         updated_at=_now(),
     )
+
+
+# ---------- reference ----------
+def list_references(project_id: str) -> list[dict]:
+    with db(settings.db_path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM reference_videos WHERE project_id=? ORDER BY created_at DESC", (project_id,)
+        ).fetchall()
+    return rows_to_dicts(rows)
+
+
+def get_reference(reference_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute("SELECT * FROM reference_videos WHERE id=?", (reference_id,)).fetchone()
+    return dict(row) if row else None
+
+
+# ---------- analyses ----------
+def save_analysis(project_id: str, kind: str, payload: dict) -> str:
+    analysis_id = _uid()
+    with db(settings.db_path) as conn:
+        conn.execute(
+            """INSERT INTO analyses(id, project_id, kind, payload_json, version, created_at)
+               VALUES (?,?,?,?,?,?)""",
+            (analysis_id, project_id, kind, json.dumps(payload, ensure_ascii=False), 1, _now()),
+        )
+    with db(settings.db_path) as conn:
+        conn.execute("UPDATE projects SET updated_at=? WHERE id=?", (_now(), project_id))
+    return analysis_id
+
+
+def get_latest_analysis(project_id: str, kind: str = "reference") -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM analyses WHERE project_id=? AND kind=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (project_id, kind),
+        ).fetchone()
+    return dict(row) if row else None
