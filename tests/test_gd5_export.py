@@ -114,3 +114,23 @@ def test_editor_and_export(videos: tuple[Path, Path]) -> None:
     assert settings["subtitle_source"] == "manual"
     assert settings["subtitle_burned"] is True
     assert (settings["width"], settings["height"]) == (720, 1280)
+
+    # Nhạc nền phải có audio. Dùng chính video nguồn (không có audio) -> FFmpeg báo lỗi thật,
+    # bản export phải được đánh dấu failed thay vì mãi ở trạng thái running.
+    assets = client.get(f"/api/projects/{project['id']}/assets").json()
+    assert assets
+    attached = client.patch(
+        f"/api/projects/{project['id']}/edit-plan",
+        json={"music": {"asset_id": assets[0]["id"], "volume": 0.5}},
+    )
+    assert attached.status_code == 200, attached.text
+    failed_job = client.post(
+        f"/api/projects/{project['id']}/export",
+        json={"aspect": "9:16", "resolution": 720, "fps": 24, "crf": 28},
+    ).json()
+    assert wait_job(client, failed_job["id"])["status"] == "failed"
+    records = client.get(f"/api/projects/{project['id']}/exports").json()
+    assert len(records) == 2
+    assert records[0]["path"] == ""
+    assert json.loads(records[0]["settings_json"])["status"] == "failed"
+    assert records[1]["path"] == path

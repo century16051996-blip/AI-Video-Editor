@@ -3,7 +3,7 @@
 Ứng dụng local-first: phân tích video mẫu, quản lý nguyên liệu, so khớp cảnh và dựng video mới bằng FFmpeg.
 Mặc định **code-first** (không cần API key). AI là tùy chọn và chỉ chạy ở AI Service.
 
-> Trạng thái hiện tại: **Giai đoạn 5** — Editor + Export chạy được end-to-end. AI là tùy chọn.
+> Trạng thái hiện tại: **Hoàn tất Giai đoạn 6** — toàn bộ luồng chạy end-to-end, đã kiểm tra bằng một lệnh. AI là tùy chọn.
 
 ## Yêu cầu
 
@@ -51,10 +51,19 @@ Build web: `npm run build:web` → FastAPI có thể serve `apps/web/dist` ở g
 
 ## Kiểm tra
 
+Một lệnh cho toàn bộ hệ thống (check env → pytest → typecheck → build → smoke HTTP):
+
+```powershell
+npm run verify
+```
+
+Chạy riêng từng bước:
+
 ```powershell
 python -m pytest -q
 npm run typecheck:web
 npm run build:web
+python scripts/smoke_http.py
 ```
 
 ## Cấu trúc
@@ -131,11 +140,18 @@ API key **không bao giờ** được gửi xuống frontend. Endpoint `/health`
 - Tiến trình đọc từ `-progress pipe:1`; subprocess đăng ký với job runner nên nút Hủy terminate thật. File xuất lưu trong `storage/projects/<id>/exports`, phục vụ qua `/media/...`.
 - Bản export ghi `settings_json` với nguồn phụ đề, trạng thái nhạc, kích thước và thời lượng thật. Không tạo file giả.
 
-## Chưa có (các giai đoạn sau)
+## Giai đoạn 6 đã có
 
-| GĐ | Nội dung |
-|---|---|
-| 6 | Test toàn hệ thống, tối ưu, hoàn thiện tài liệu |
+- `npm run verify` (tức `python scripts/verify.py`) chạy lần lượt `check_env.py`, `pytest`, TypeScript, Vite build và smoke HTTP thật (uvicorn + httpx). Dừng ngay ở bước đầu tiên lỗi.
+- `scripts/dev.ps1` dừng **toàn bộ cây tiến trình** (cmd → npm → node) khi bấm Ctrl+C, không để server Vite orphan chiếm cổng 5173.
+- Đã nâng `react-router-dom` lên 7.x (chỉ dùng `BrowserRouter/Routes/Route/NavLink/Outlet` nên không đổi code): `npm audit` còn **0 vulnerability**.
+- Đã thêm `httpx2` vào requirements-dev: hết cảnh báo `StarletteDeprecationWarning` của `TestClient` trên Starlette 1.x.
+- Export thất bại hoặc bị hủy giờ ghi `status=failed/cancelled` kèm `error` vào `settings_json`, xóa file MP4 dang dở; bản export trong UI hiển thị lỗi thay vì nút tải hỏng. Có test regression dùng video không có audio làm nhạc nền.
+- `GET /api/projects/{id}/exports` có tie-break `rowid DESC` để bản mới nhất luôn đứng đầu dù cùng giây tạo.
+
+## Phạm vi hiện tại
+
+Đây là ứng dụng local, một người dùng, chạy bằng 3 tiến trình. Chưa có: đăng nhập/đa người dùng, serve web build từ cùng một cổng FastAPI (hiện Vite chạy riêng :5173), lịch sử phiên bản match/edit, undo/redo, render phân tán/GPU. Những phần này nằm ngoài 6 giai đoạn đã duyệt.
 
 ## Lưu ý kỹ thuật
 

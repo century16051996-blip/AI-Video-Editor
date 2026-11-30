@@ -20,11 +20,20 @@ Write-Host "  API  -> http://127.0.0.1:8000/docs" -ForegroundColor Green
 Write-Host "  AI   -> http://127.0.0.1:8001/docs" -ForegroundColor Green
 Write-Host "  Ctrl+C để dừng tất cả." -ForegroundColor Yellow
 
+function Stop-Tree {
+    param([int]$TargetId)
+    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $TargetId" -ErrorAction SilentlyContinue)
+    foreach ($child in $children) {
+        Stop-Tree -TargetId $child.ProcessId
+    }
+    Stop-Process -Id $TargetId -Force -ErrorAction SilentlyContinue
+}
+
 try {
     Wait-Process -Id $ai.Id, $api.Id, $web.Id
 }
 finally {
     foreach ($p in @($ai, $api, $web)) {
-        if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+        if ($p -and -not $p.HasExited) { Stop-Tree -TargetId $p.Id }
     }
 }

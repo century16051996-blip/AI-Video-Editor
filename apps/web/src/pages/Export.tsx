@@ -131,19 +131,30 @@ export function Export() {
             try { settings = JSON.parse(record.settings_json); } catch { settings = {}; }
             return (
               <article key={record.id} className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                <video controls className="aspect-video w-full rounded-lg bg-black" src={`/media/${record.path}`} />
+                {settings.status === "succeeded" && record.path ? (
+                  <video controls className="aspect-video w-full rounded-lg bg-black" src={`/media/${record.path}`} />
+                ) : (
+                  <div className="flex aspect-video items-center justify-center rounded-lg bg-red-950/20 px-4 text-center text-xs text-red-300">
+                    {String(settings.error ?? "Export không hoàn tất")}
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
                   <span>
                     {String(settings.aspect ?? "—")} · {String(settings.width ?? "?")}×{String(settings.height ?? "?")} ·
                     {" "}{String(settings.fps ?? "?")}fps · {String(settings.duration_sec ?? "?")}s
                   </span>
-                  <a
-                    href={`/media/${record.path}`}
-                    download
-                    className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
-                  >
-                    <Download size={14} /> Tải xuống
-                  </a>
+                  <span className={settings.status === "succeeded" ? "text-emerald-400" : "text-red-400"}>
+                    {String(settings.status ?? "unknown")}
+                  </span>
+                  {settings.status === "succeeded" && record.path && (
+                    <a
+                      href={`/media/${record.path}`}
+                      download
+                      className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
+                    >
+                      <Download size={14} /> Tải xuống
+                    </a>
+                  )}
                 </div>
                 <div className="mt-1 text-[10px] text-zinc-600">
                   phụ đề: {String(settings.subtitle_source ?? "none")} · nhạc: {String(settings.music_status ?? "none")}

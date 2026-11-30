@@ -375,7 +375,7 @@ def create_export(project_id: str, path: str, settings_payload: dict) -> str:
 def list_exports(project_id: str) -> list[dict]:
     with db(settings.db_path) as conn:
         rows = conn.execute(
-            "SELECT * FROM exports WHERE project_id=? ORDER BY created_at DESC", (project_id,)
+            "SELECT * FROM exports WHERE project_id=? ORDER BY created_at DESC, rowid DESC", (project_id,)
         ).fetchall()
     return rows_to_dicts(rows)
 

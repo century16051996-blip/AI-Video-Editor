@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..config import settings
 from ..db import repository as repo
-from .job_runner import JobContext
+from .job_runner import JobCancelled, JobContext
 from .media import resolve_ffmpeg
 
 ASS_HEADER = """[Script Info]
@@ -108,10 +108,11 @@ def export_video(project_id: str, settings_payload: dict, ctx: JobContext) -> di
 
     destination_dir = settings.storage_dir / "projects" / project_id / "exports"
     destination_dir.mkdir(parents=True, exist_ok=True)
-    export_id = repo.create_export(project_id, "", {
+    base_settings = {
         "aspect": aspect, "resolution": resolution, "fps": fps, "crf": crf,
         "edit_plan_id": edit_row["id"], "status": "running",
-    })
+    }
+    export_id = repo.create_export(project_id, "", base_settings)
 
     overlay_name = "overlay.ass"
     has_overlay = _build_ass(plan, width, height, destination_dir / overlay_name)
@@ -160,37 +161,46 @@ def export_video(project_id: str, settings_payload: dict, ctx: JobContext) -> di
         "-progress", "pipe:1", str(output),
     ]
 
-    ctx.progress(0.02, "Bắt đầu dựng video")
-    process = subprocess.Popen(
-        command, cwd=destination_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
-    )
-    ctx.register_process(process)
     try:
-        assert process.stdout is not None
-        for line in process.stdout:
-            line = line.strip()
-            if line.startswith("out_time_us="):
-                elapsed = int(line.split("=", 1)[1]) / 1_000_000.0
-                ctx.progress(min(0.98, elapsed / total), "Đang dựng video")
-            elif line.startswith("out_time_ms="):
-                try:
+        ctx.progress(0.02, "Bắt đầu dựng video")
+        process = subprocess.Popen(
+            command, cwd=destination_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        ctx.register_process(process)
+        try:
+            assert process.stdout is not None
+            for line in process.stdout:
+                line = line.strip()
+                if line.startswith("out_time_us="):
                     elapsed = int(line.split("=", 1)[1]) / 1_000_000.0
                     ctx.progress(min(0.98, elapsed / total), "Đang dựng video")
-                except ValueError:
-                    pass
-            ctx.check_cancelled()
-        code = process.wait()
-    finally:
-        if process.poll() is None:
-            process.kill()
-    if code != 0 or not output.exists():
-        error = (process.stderr.read() if process.stderr else "").strip()[:500]
-        raise RuntimeError(f"FFmpeg export thất bại: {error}")
+                elif line.startswith("out_time_ms="):
+                    try:
+                        elapsed = int(line.split("=", 1)[1]) / 1_000_000.0
+                        ctx.progress(min(0.98, elapsed / total), "Đang dựng video")
+                    except ValueError:
+                        pass
+                ctx.check_cancelled()
+            code = process.wait()
+        finally:
+            if process.poll() is None:
+                process.kill()
+        if code != 0 or not output.exists():
+            error = (process.stderr.read() if process.stderr else "").strip()[:500]
+            raise RuntimeError(f"FFmpeg export thất bại: {error}")
+    except JobCancelled as exc:
+        repo.finalize_export(export_id, "", {**base_settings, "status": "cancelled", "error": str(exc)[:500]})
+        output.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        repo.finalize_export(export_id, "", {**base_settings, "status": "failed", "error": str(exc)[:500]})
+        output.unlink(missing_ok=True)
+        raise
 
     relative = str(output.relative_to(settings.storage_dir)).replace("\\", "/")
     final_settings = {
-        "aspect": aspect, "resolution": resolution, "fps": fps, "crf": crf,
-        "edit_plan_id": edit_row["id"], "status": "succeeded",
+        **base_settings,
+        "status": "succeeded",
         "duration_sec": round(total, 3), "width": width, "height": height,
         "subtitle_source": (plan.get("subtitles") or {}).get("source", "none"),
         "subtitle_burned": has_overlay, "music_status": music.get("status", "none"),

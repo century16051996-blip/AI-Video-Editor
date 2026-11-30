@@ -10,6 +10,7 @@
     "api": "python -m uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000",
     "ai": "python -m uvicorn apps.ai.main:app --reload --host 127.0.0.1 --port 8001",
     "build:web": "npm --prefix apps/web run build",
-    "typecheck:web": "npm --prefix apps/web run typecheck"
+    "typecheck:web": "npm --prefix apps/web run typecheck",
+    "verify": "python scripts/verify.py"
   }
 }
