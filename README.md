@@ -3,7 +3,7 @@
 Ứng dụng local-first: phân tích video mẫu, quản lý nguyên liệu, so khớp cảnh và dựng video mới bằng FFmpeg.
 Mặc định **code-first** (không cần API key). AI là tùy chọn và chỉ chạy ở AI Service.
 
-> Trạng thái hiện tại: **Giai đoạn 4** — đã có Hybrid Matching với duyệt/thay cảnh. AI embedding là tùy chọn.
+> Trạng thái hiện tại: **Giai đoạn 5** — Editor + Export chạy được end-to-end. AI là tùy chọn.
 
 ## Yêu cầu
 
@@ -122,11 +122,19 @@ API key **không bao giờ** được gửi xuống frontend. Endpoint `/health`
 - UI trang Matching: ảnh cảnh mẫu, danh sách đề xuất có điểm và breakdown, nút Duyệt / Loại / chọn lại.
 - Biến môi trường: `MATCH_CANDIDATES` (mặc định 8).
 
+## Giai đoạn 5 đã có
+
+- `POST /api/projects/{id}/edit-plan` tạo timeline từ các cảnh **đã duyệt** trong match plan; `GET/PATCH` đọc và lưu chỉnh sửa.
+- Editor: đổi thứ tự, cắt thời lượng (clamp theo độ dài clip nguồn), thêm chữ lên từng cảnh, phụ đề thủ công hoặc lấy transcript AI, chọn nhạc nền từ nguyên liệu + âm lượng.
+- `POST /api/projects/{id}/export` → job `export_video` với FFmpeg `filter_complex`: `scale + pad + setsar + fps + trim + concat`, `ass` để burn phụ đề/chữ, `volume` cho nhạc (loop đủ timeline).
+- 4 tỷ lệ 9:16 / 16:9 / 1:1 / 4:5, độ phân giải 720/1080/1440, FPS 24/25/30, CRF 16–30. Kích thước luôn chẵn.
+- Tiến trình đọc từ `-progress pipe:1`; subprocess đăng ký với job runner nên nút Hủy terminate thật. File xuất lưu trong `storage/projects/<id>/exports`, phục vụ qua `/media/...`.
+- Bản export ghi `settings_json` với nguồn phụ đề, trạng thái nhạc, kích thước và thời lượng thật. Không tạo file giả.
+
 ## Chưa có (các giai đoạn sau)
 
 | GĐ | Nội dung |
 |---|---|
-| 5 | Editor + Export: FFmpeg filter_complex, proxy, phụ đề, nhạc, 4 tỷ lệ |
 | 6 | Test toàn hệ thống, tối ưu, hoàn thiện tài liệu |
 
 ## Lưu ý kỹ thuật

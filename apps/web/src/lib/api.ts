@@ -1,4 +1,7 @@
-import type { AiHealth, Analysis, Clip, Health, Job, MatchPlanResponse, MatchScene, Media, Project } from "./types";
+import type {
+  AiHealth, Analysis, Clip, EditPlanResponse, ExportRecord, Health, Job,
+  MatchPlanResponse, MatchScene, Media, Project,
+} from "./types";
 
 const API = "/api";
 
@@ -48,6 +51,17 @@ export const api = {
       req<MatchScene>(`/match-plans/${planId}/scenes/${sceneId}`, patchBody({
         decision, clip_id: clipId ?? null,
       })),
+  },
+  editor: {
+    create: (projectId: string) => req<EditPlanResponse>(`/projects/${projectId}/edit-plan`, { method: "POST" }),
+    get: (projectId: string) => req<EditPlanResponse | null>(`/projects/${projectId}/edit-plan`),
+    save: (projectId: string, body: unknown) =>
+      req<EditPlanResponse>(`/projects/${projectId}/edit-plan`, patchBody(body)),
+  },
+  exports: {
+    create: (projectId: string, body: unknown) =>
+      req<Job>(`/projects/${projectId}/export`, jsonBody(body)),
+    list: (projectId: string) => req<ExportRecord[]>(`/projects/${projectId}/exports`),
   },
   clips: {
     analyze: (projectId: string, assetIds?: string[]) =>

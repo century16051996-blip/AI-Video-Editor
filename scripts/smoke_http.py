@@ -95,11 +95,34 @@ def main() -> None:
                 assert wait(client, match_job["id"])["status"] == "succeeded"
                 plan = client.get(f"{API}/api/projects/{project['id']}/matching").json()
                 assert plan and len(plan["plan"]["scenes"]) >= 2
+
+                edit_plan = client.post(f"{API}/api/projects/{project['id']}/edit-plan").json()["plan"]
+                client.patch(
+                    f"{API}/api/projects/{project['id']}/edit-plan",
+                    json={
+                        "items": [
+                            {"scene_id": item["scene_id"], "requested_duration": 0.5}
+                            for item in edit_plan["items"]
+                        ],
+                        "subtitles": {
+                            "enabled": True, "source": "manual",
+                            "lines": [{"start": 0.1, "end": 0.4, "text": "Smoke that"}],
+                        },
+                    },
+                ).raise_for_status()
+                export_job = client.post(
+                    f"{API}/api/projects/{project['id']}/export",
+                    json={"aspect": "9:16", "resolution": 720, "fps": 24, "crf": 28},
+                ).json()
+                exported = wait(client, export_job["id"])
+                assert exported["status"] == "succeeded", exported
+                records = client.get(f"{API}/api/projects/{project['id']}/exports").json()
+                assert records and client.get(f"{API}/media/{records[0]['path']}").status_code == 200
                 print(
                     "[smoke] OK:", done["message"],
                     "| clips:", len(clips),
                     "| scenes:", len(plan["plan"]["scenes"]),
-                    "| source:", plan["plan"]["source"],
+                    "| export:", records[0]["path"],
                 )
         finally:
             for server in servers:

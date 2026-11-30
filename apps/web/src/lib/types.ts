@@ -186,3 +186,49 @@ export interface MatchPlanResponse {
   created_at: string;
   plan: MatchPlan;
 }
+
+export interface EditItem {
+  scene_id: string;
+  index: number;
+  stage: string | null;
+  clip_id: string;
+  asset_name: string;
+  source_path: string;
+  source_start: number;
+  source_end: number;
+  source_duration: number;
+  source_start_scene: number;
+  source_end_scene: number;
+  timeline_start: number;
+  requested_duration: number;
+  caption: string | null;
+  thumbnail: string | null;
+  proxy_path: string | null;
+  transition: string;
+}
+
+export interface EditPlan {
+  plan_id: string;
+  version: number;
+  project_id: string;
+  match_plan_id: string;
+  items: EditItem[];
+  total_duration: number;
+  subtitles: { enabled: boolean; source: string; lines: Array<{ start: number; end: number; text: string }> };
+  music: { asset_id: string | null; path: string | null; volume: number; status: string };
+  updated_at: string;
+}
+
+export interface EditPlanResponse {
+  id: string;
+  updated_at: string;
+  plan: EditPlan;
+}
+
+export interface ExportRecord {
+  id: string;
+  project_id: string;
+  path: string;
+  settings_json: string;
+  created_at: string;
+}

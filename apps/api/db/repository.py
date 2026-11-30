@@ -325,3 +325,70 @@ def update_match_plan(plan_id: str, payload: dict) -> None:
             "UPDATE match_plans SET payload_json=? WHERE id=?",
             (json.dumps(payload, ensure_ascii=False), plan_id),
         )
+
+
+# ---------- edit plans ----------
+def save_edit_plan(project_id: str, payload: dict) -> str:
+    plan_id = _uid()
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "INSERT INTO edit_plans(id,project_id,payload_json,updated_at) VALUES (?,?,?,?)",
+            (plan_id, project_id, json.dumps(payload, ensure_ascii=False), _now()),
+        )
+    return plan_id
+
+
+def get_latest_edit_plan(project_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM edit_plans WHERE project_id=? ORDER BY updated_at DESC, rowid DESC LIMIT 1",
+            (project_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_edit_plan(plan_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute("SELECT * FROM edit_plans WHERE id=?", (plan_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def update_edit_plan(plan_id: str, payload: dict) -> None:
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "UPDATE edit_plans SET payload_json=?, updated_at=? WHERE id=?",
+            (json.dumps(payload, ensure_ascii=False), _now(), plan_id),
+        )
+
+
+# ---------- exports ----------
+def create_export(project_id: str, path: str, settings_payload: dict) -> str:
+    export_id = _uid()
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "INSERT INTO exports(id,project_id,path,settings_json,created_at) VALUES (?,?,?,?,?)",
+            (export_id, project_id, path, json.dumps(settings_payload, ensure_ascii=False), _now()),
+        )
+    return export_id
+
+
+def list_exports(project_id: str) -> list[dict]:
+    with db(settings.db_path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM exports WHERE project_id=? ORDER BY created_at DESC", (project_id,)
+        ).fetchall()
+    return rows_to_dicts(rows)
+
+
+def get_export(export_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute("SELECT * FROM exports WHERE id=?", (export_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def finalize_export(export_id: str, path: str, settings_payload: dict) -> None:
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "UPDATE exports SET path=?, settings_json=? WHERE id=?",
+            (path, json.dumps(settings_payload, ensure_ascii=False), export_id),
+        )
