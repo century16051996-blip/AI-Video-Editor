@@ -4,7 +4,8 @@ import { AppShell } from "./components/AppShell";
 import { Dashboard } from "./pages/Dashboard";
 import { Reference } from "./pages/Reference";
 import { Assets } from "./pages/Assets";
-import { Analysis, Editor, Export, Matching } from "./pages/ComingSoon";
+import { Analysis, Editor, Export } from "./pages/ComingSoon";
+import { Matching } from "./pages/Matching";
 import { Settings } from "./pages/Settings";
 
 const client = new QueryClient({

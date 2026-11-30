@@ -66,13 +66,22 @@ def main() -> None:
                 else:
                     raise RuntimeError("API không khởi động được")
 
-                project = client.post(f"{API}/api/projects", json={"name": "Smoke HTTP GD3"}).json()
+                project = client.post(f"{API}/api/projects", json={"name": "Smoke HTTP GD4"}).json()
+                with sample.open("rb") as handle:
+                    reference = client.post(
+                        f"{API}/api/projects/{project['id']}/reference",
+                        files={"file": ("gd3.mp4", handle, "video/mp4")},
+                    )
+                    reference.raise_for_status()
                 with sample.open("rb") as handle:
                     upload = client.post(
                         f"{API}/api/projects/{project['id']}/assets",
                         files={"files": ("gd3.mp4", handle, "video/mp4")},
                     )
                 upload.raise_for_status()
+
+                analyze_ref = client.post(f"{API}/api/projects/{project['id']}/analyze", json={}).json()
+                assert wait(client, analyze_ref["id"])["status"] == "succeeded"
                 jobs = client.post(
                     f"{API}/api/projects/{project['id']}/assets/analyze", json={}
                 ).json()
@@ -81,7 +90,17 @@ def main() -> None:
                 assert done["status"] == "succeeded", done
                 clips = client.get(f"{API}/api/projects/{project['id']}/clips").json()
                 assert len(clips) >= 2, clips
-                print("[smoke] OK:", done["message"], "| clips:", len(clips))
+
+                match_job = client.post(f"{API}/api/projects/{project['id']}/match").json()
+                assert wait(client, match_job["id"])["status"] == "succeeded"
+                plan = client.get(f"{API}/api/projects/{project['id']}/matching").json()
+                assert plan and len(plan["plan"]["scenes"]) >= 2
+                print(
+                    "[smoke] OK:", done["message"],
+                    "| clips:", len(clips),
+                    "| scenes:", len(plan["plan"]["scenes"]),
+                    "| source:", plan["plan"]["source"],
+                )
         finally:
             for server in servers:
                 server.terminate()

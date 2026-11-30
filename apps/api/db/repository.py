@@ -148,10 +148,12 @@ def is_cancel_requested(job_id: str) -> bool:
 
 
 def finish_job(job_id: str, status: str, result: dict | None = None, error: str | None = None) -> None:
+    current = get_job(job_id)
+    progress = 1.0 if status == "succeeded" else float((current or {}).get("progress") or 0.0)
     update_job(
         job_id,
         status=status,
-        progress=1.0 if status == "succeeded" else None,
+        progress=progress,
         message="Hoàn tất" if status == "succeeded" else (error or "Đã dừng"),
         result_json=json.dumps(result, ensure_ascii=False) if result is not None else None,
         error=error,
@@ -283,3 +285,43 @@ def update_clip(clip_id: str, **fields) -> None:
     with db(settings.db_path) as conn:
         columns = ", ".join(f"{k}=?" for k in updates)
         conn.execute(f"UPDATE clips SET {columns} WHERE id=?", (*updates.values(), clip_id))
+
+
+def update_clip_embedding(clip_id: str, vector: list[float] | None) -> None:
+    payload = json.dumps(vector) if vector is not None else None
+    with db(settings.db_path) as conn:
+        conn.execute("UPDATE clips SET embedding=? WHERE id=?", (payload, clip_id))
+
+
+# ---------- match plans ----------
+def save_match_plan(project_id: str, payload: dict) -> str:
+    plan_id = _uid()
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "INSERT INTO match_plans(id,project_id,payload_json,created_at) VALUES (?,?,?,?)",
+            (plan_id, project_id, json.dumps(payload, ensure_ascii=False), _now()),
+        )
+    return plan_id
+
+
+def get_match_plan(plan_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute("SELECT * FROM match_plans WHERE id=?", (plan_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_latest_match_plan(project_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM match_plans WHERE project_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (project_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def update_match_plan(plan_id: str, payload: dict) -> None:
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "UPDATE match_plans SET payload_json=? WHERE id=?",
+            (json.dumps(payload, ensure_ascii=False), plan_id),
+        )

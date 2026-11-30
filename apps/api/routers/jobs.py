@@ -65,6 +65,19 @@ async def job_events(job_id: str, request: Request) -> StreamingResponse:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=15)
                 except TimeoutError:
+                    # Race: job có thể kết thúc ngay trước khi subscribe -> mất event terminal.
+                    latest = repo.get_job(job_id)
+                    if latest and latest["status"] in {"succeeded", "failed", "cancelled"}:
+                        payload = {
+                            "status": latest["status"],
+                            "progress": latest["progress"],
+                            "message": latest["message"],
+                        }
+                        yield (
+                            f"event: {latest['status']}\ndata: "
+                            f"{json.dumps(payload, ensure_ascii=False)}\n\n"
+                        )
+                        break
                     yield ": keepalive\n\n"
                     continue
                 yield f"event: {event['type']}\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"

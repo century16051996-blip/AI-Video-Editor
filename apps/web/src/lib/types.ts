@@ -139,3 +139,50 @@ export interface Clip {
   asset_path: string | null;
   created_at: string;
 }
+
+export interface MatchCandidate {
+  clip_id: string;
+  asset_name: string;
+  start_sec: number;
+  end_sec: number;
+  duration_sec: number;
+  thumbnail: string | null;
+  proxy_path: string | null;
+  caption: string | null;
+  category: string | null;
+  score: number;
+  parts: Record<string, number>;
+}
+
+export interface MatchScene {
+  scene_id: string;
+  index: number;
+  stage: string | null;
+  start: number;
+  end: number;
+  duration: number;
+  evidence_frame: string | null;
+  scene_text: string;
+  decision: "pending" | "approved" | "rejected" | "replaced";
+  selected_clip_id: string | null;
+  candidates: MatchCandidate[];
+}
+
+export interface MatchPlan {
+  plan_id: string;
+  version: number;
+  project_id: string;
+  source: string;
+  embedding_status: string;
+  weights: Record<string, number>;
+  scene_count: number;
+  clip_count: number;
+  scenes: MatchScene[];
+  generated_at: string;
+}
+
+export interface MatchPlanResponse {
+  id: string;
+  created_at: string;
+  plan: MatchPlan;
+}

@@ -3,7 +3,7 @@
 Ứng dụng local-first: phân tích video mẫu, quản lý nguyên liệu, so khớp cảnh và dựng video mới bằng FFmpeg.
 Mặc định **code-first** (không cần API key). AI là tùy chọn và chỉ chạy ở AI Service.
 
-> Trạng thái hiện tại: **Giai đoạn 3** — đã có Asset Manager (tách cảnh, thumbnail, tìm kiếm, yêu thích, proxy xem trước). AI là tùy chọn.
+> Trạng thái hiện tại: **Giai đoạn 4** — đã có Hybrid Matching với duyệt/thay cảnh. AI embedding là tùy chọn.
 
 ## Yêu cầu
 
@@ -113,11 +113,19 @@ API key **không bao giờ** được gửi xuống frontend. Endpoint `/health`
 - `POST /api/clips/{id}/proxy` → FFmpeg cắt đúng đoạn, scale 480p, libx264 ultrafast; tiến trình đọc từ `-progress pipe:1` và có nút hủy job.
 - Migration SQLite tự động thêm `clips.proxy_path` và `clips.favorite` cho DB đã tồn tại từ GĐ1/GĐ2.
 
+## Giai đoạn 4 đã có
+
+- `POST /api/projects/{id}/match` → job `build_match_plan`; `GET /api/projects/{id}/matching` đọc bản mới nhất.
+- Hybrid score cho từng cặp (cảnh mẫu, clip): semantic (cosine embedding), lexical (Jaccard từ caption/feature thật), visual (sáng/bão hòa/độ no màu/độ nét), motion, độ khớp thời lượng, điểm chất lượng. Trọng số active được trả về trong plan; phần tử thiếu dữ liệu lấy điểm trung tính và ghi rõ trong `parts`.
+- Khi bật AI: gọi `/ai/embed` **một lần** cho toàn bộ cảnh + clip, lưu vector vào `clips.embedding`. Không bật → `source=code_first_hybrid`, `embedding_status=disabled_no_ai`; lỗi AI ghi rõ bằng `error: ...` rồi fallback code-first.
+- `PATCH /api/match-plans/{id}/scenes/{scene_id}` → duyệt / loại / thay bằng clip đề xuất khác. Clip thay phải thuộc dự án và nằm trong top đề xuất; mọi thay đổi ghi đè payload trong bảng `match_plans`.
+- UI trang Matching: ảnh cảnh mẫu, danh sách đề xuất có điểm và breakdown, nút Duyệt / Loại / chọn lại.
+- Biến môi trường: `MATCH_CANDIDATES` (mặc định 8).
+
 ## Chưa có (các giai đoạn sau)
 
 | GĐ | Nội dung |
 |---|---|
-| 4 | AI Matching: embedding + hybrid scoring + duyệt/thay cảnh |
 | 5 | Editor + Export: FFmpeg filter_complex, proxy, phụ đề, nhạc, 4 tỷ lệ |
 | 6 | Test toàn hệ thống, tối ưu, hoàn thiện tài liệu |
 
@@ -127,4 +135,5 @@ API key **không bao giờ** được gửi xuống frontend. Endpoint `/health`
 - Không dùng ffprobe: metadata đọc bằng OpenCV, fallback parse `ffmpeg -i` khi cần.
 - Máy dùng GPU AMD (RX 7600) nên inference ưu tiên CPU; không phụ thuộc CUDA.
 - Đường dẫn Python dùng `pathlib` và truyền args dạng list cho `subprocess` để xử lý tên file tiếng Việt an toàn.
-- Các job đều ghi trạng thái vào SQLite; lỗi được lưu trong cột `error`, không nuốt lỗi.
+- Các job đều ghi trạng thái vào SQLite; lỗi được lưu trong cột `error`, không nuốt lỗi. Job thất bại giữ nguyên tiến trình cuối (không ghi `NULL` vào cột `NOT NULL`).
+- SSE có fallback đọc trạng thái từ SQLite mỗi 15s để không bỏ sót event terminal khi subscriber đăng ký trễ.

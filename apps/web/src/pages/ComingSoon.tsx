@@ -1,6 +1,6 @@
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState } from "../components/EmptyState";
-import { ScanEye, Sparkles, Scissors, Download } from "lucide-react";
+import { ScanEye, Scissors, Download } from "lucide-react";
 import type { ReactNode } from "react";
 
 function Soon({ title, subtitle, note, icon }: { title: string; subtitle: string; note: string; icon: ReactNode }) {
@@ -15,11 +15,6 @@ function Soon({ title, subtitle, note, icon }: { title: string; subtitle: string
 export const Analysis = () => (
   <Soon title="Phân tích video" subtitle="Storyboard, chuyển cảnh, đối tượng, lời thoại và nhạc nền."
     icon={<ScanEye size={24} />} note="Dự kiến Giai đoạn 2: OpenCV + FFmpeg, có thể bổ sung Whisper/VLM ở Giai đoạn 4." />
-);
-
-export const Matching = () => (
-  <Soon title="AI Matching" subtitle="So khớp từng phân đoạn mẫu với cảnh nguyên liệu."
-    icon={<Sparkles size={24} />} note="Dự kiến Giai đoạn 4: xếp hạng + cho phép thay thế cảnh thủ công." />
 );
 
 export const Editor = () => (

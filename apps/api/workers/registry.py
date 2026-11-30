@@ -6,6 +6,7 @@ from typing import Any, Callable
 from ..schemas.job import JobType
 from .analyze_asset import analyze_asset
 from .analyze_reference import analyze_reference
+from .build_match_plan import build
 from .build_proxy import build_proxy
 from .probe import probe
 
@@ -13,6 +14,7 @@ HANDLERS: dict[JobType, Callable[[Any, dict], dict]] = {
     JobType.PROBE_VIDEO: probe,
     JobType.ANALYZE_REFERENCE: analyze_reference,
     JobType.ANALYZE_ASSET: analyze_asset,
+    JobType.BUILD_MATCH_PLAN: build,
     JobType.BUILD_PROXY: build_proxy,
 }
 
