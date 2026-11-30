@@ -195,3 +195,91 @@ def get_latest_analysis(project_id: str, kind: str = "reference") -> dict | None
             (project_id, kind),
         ).fetchone()
     return dict(row) if row else None
+
+
+# ---------- asset manager ----------
+def get_asset(asset_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute("SELECT * FROM assets WHERE id=?", (asset_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def update_asset_metadata(asset_id: str, metadata: dict) -> None:
+    with db(settings.db_path) as conn:
+        conn.execute(
+            "UPDATE assets SET metadata_json=? WHERE id=?",
+            (json.dumps(metadata, ensure_ascii=False), asset_id),
+        )
+
+
+def delete_clips_for_asset(asset_id: str) -> None:
+    with db(settings.db_path) as conn:
+        conn.execute("DELETE FROM clips WHERE asset_id=?", (asset_id,))
+
+
+def insert_clip(
+    asset_id: str,
+    start: float,
+    end: float,
+    thumbnail: str | None,
+    features: dict,
+    caption: str | None = None,
+    quality_score: float | None = None,
+) -> dict:
+    row = {
+        "id": _uid(), "asset_id": asset_id, "start_sec": start, "end_sec": end,
+        "thumbnail": thumbnail, "proxy_path": None,
+        "features_json": json.dumps(features, ensure_ascii=False),
+        "caption": caption, "embedding": None, "quality_score": quality_score, "created_at": _now(),
+    }
+    with db(settings.db_path) as conn:
+        conn.execute(
+            """INSERT INTO clips
+               (id,asset_id,start_sec,end_sec,thumbnail,proxy_path,features_json,caption,embedding,quality_score,created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            tuple(row[k] for k in (
+                "id", "asset_id", "start_sec", "end_sec", "thumbnail", "proxy_path",
+                "features_json", "caption", "embedding", "quality_score", "created_at"
+            )),
+        )
+    return row
+
+
+def list_clips(project_id: str, search: str | None = None, favorite_only: bool = False) -> list[dict]:
+    conditions = ["a.project_id = ?"]
+    params: list = [project_id]
+    if favorite_only:
+        conditions.append("c.favorite = 1")
+    if search and search.strip():
+        conditions.append("(LOWER(c.caption) LIKE ? OR LOWER(c.features_json) LIKE ? OR LOWER(a.original_name) LIKE ?)")
+        term = f"%{search.strip().lower()}%"
+        params.extend([term, term, term])
+    sql = (
+        "SELECT c.*, a.original_name AS asset_name, a.path AS asset_path "
+        "FROM clips c JOIN assets a ON a.id = c.asset_id "
+        f"WHERE {' AND '.join(conditions)} ORDER BY a.original_name, c.start_sec"
+    )
+    with db(settings.db_path) as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return rows_to_dicts(rows)
+
+
+def get_clip(clip_id: str) -> dict | None:
+    with db(settings.db_path) as conn:
+        row = conn.execute(
+            "SELECT c.*, a.original_name AS asset_name, a.path AS asset_path "
+            "FROM clips c JOIN assets a ON a.id=c.asset_id WHERE c.id=?", (clip_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+_CLIP_FIELDS = {"favorite", "caption", "start_sec", "end_sec", "proxy_path", "quality_score"}
+
+
+def update_clip(clip_id: str, **fields) -> None:
+    updates = {k: v for k, v in fields.items() if k in _CLIP_FIELDS}
+    if not updates:
+        return
+    with db(settings.db_path) as conn:
+        columns = ", ".join(f"{k}=?" for k in updates)
+        conn.execute(f"UPDATE clips SET {columns} WHERE id=?", (*updates.values(), clip_id))

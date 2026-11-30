@@ -111,3 +111,31 @@ export interface Analysis {
   sources: Record<string, string>;
   generated_at: string;
 }
+
+export interface ClipFeatures {
+  visual: { brightness: number | null; saturation: number | null; colorfulness: number | null; sharpness: number | null };
+  motion: { type: string; magnitude: number; zoom_ratio: number | null; source?: string };
+  quality_source: string;
+  category: string;
+  angle_proxy: string;
+  ai_status: string;
+  confidence?: number | null;
+  objects?: Array<{ name: string }> | null;
+  actions?: string[] | null;
+}
+
+export interface Clip {
+  id: string;
+  asset_id: string;
+  start_sec: number;
+  end_sec: number;
+  thumbnail: string | null;
+  proxy_path: string | null;
+  features_json: string;
+  caption: string | null;
+  quality_score: number | null;
+  favorite: number;
+  asset_name: string;
+  asset_path: string | null;
+  created_at: string;
+}

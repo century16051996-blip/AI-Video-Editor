@@ -9,10 +9,21 @@ from typing import Iterator
 _SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Migration tăng dần, chỉ thêm column khi DB cũ tồn tại."""
+    clip_columns = {row[1] for row in conn.execute("PRAGMA table_info(clips)")}
+    if "proxy_path" not in clip_columns:
+        conn.execute("ALTER TABLE clips ADD COLUMN proxy_path TEXT")
+    if "favorite" not in clip_columns:
+        conn.execute("ALTER TABLE clips ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+    conn.execute("UPDATE schema_meta SET version=2 WHERE version < 2")
+
+
 def init_db(db_path: Path) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db_path, timeout=30) as conn:
         conn.executescript(_SCHEMA_FILE.read_text(encoding="utf-8"))
+        _migrate(conn)
 
 
 @contextmanager

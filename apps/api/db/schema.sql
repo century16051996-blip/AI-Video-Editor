@@ -4,7 +4,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS schema_meta (
     version INTEGER NOT NULL
 );
-INSERT OR IGNORE INTO schema_meta(version) VALUES (1);
+INSERT OR IGNORE INTO schema_meta(version) VALUES (2);
 
 CREATE TABLE IF NOT EXISTS projects (
     id            TEXT PRIMARY KEY,
@@ -53,10 +53,12 @@ CREATE TABLE IF NOT EXISTS clips (
     start_sec   REAL NOT NULL,
     end_sec     REAL NOT NULL,
     thumbnail   TEXT,
+    proxy_path  TEXT,
     features_json TEXT NOT NULL DEFAULT '{}',
     caption     TEXT,
     embedding   BLOB,
     quality_score REAL,
+    favorite   INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL
 );
 

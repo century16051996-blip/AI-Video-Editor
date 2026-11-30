@@ -3,7 +3,7 @@
 Ứng dụng local-first: phân tích video mẫu, quản lý nguyên liệu, so khớp cảnh và dựng video mới bằng FFmpeg.
 Mặc định **code-first** (không cần API key). AI là tùy chọn và chỉ chạy ở AI Service.
 
-> Trạng thái hiện tại: **Giai đoạn 2** — đã có Video Analyzer chạy bằng OpenCV/FFmpeg, tạo storyboard thật. AI là tùy chọn.
+> Trạng thái hiện tại: **Giai đoạn 3** — đã có Asset Manager (tách cảnh, thumbnail, tìm kiếm, yêu thích, proxy xem trước). AI là tùy chọn.
 
 ## Yêu cầu
 
@@ -102,11 +102,21 @@ API key **không bao giờ** được gửi xuống frontend. Endpoint `/health`
 - AI (khi bật): Whisper transcript + VLM mô tả cảnh/đối tượng/hành động/chữ, tối đa `AI_MAX_CAPTIONS_PER_ANALYSIS` (mặc định 8) để tiết kiệm chi phí. Khi tắt, field AI ghi rõ `disabled_no_ai` — không hiển thị dữ liệu giả.
 - Trang "Video mẫu & Phân tích" hiển thị storyboard, stage, ảnh cảnh và trạng thái nguồn.
 
+## Giai đoạn 3 đã có
+
+- `POST /api/projects/{id}/assets/analyze` → một job `analyze_asset` cho mỗi file nguyên liệu (hoặc chọn `asset_ids`).
+- Tách cảnh bằng cùng bộ detector OpenCV; lưu từng đoạn vào bảng `clips` với thời điểm bắt đầu/kết thúc thật.
+- Thumbnail JPEG cho từng clip, phục vụ qua `/media/projects/.../thumbs/...`.
+- Feature heuristic từ ảnh thật: brightness/saturation/colorfulness/sharpness, chuyển động, `category`, `angle_proxy`, điểm chất lượng 0–1. Đây là **heuristic**, không phải nhận diện ngữ nghĩa.
+- AI (khi bật): caption/objects/actions cho tối đa `AI_MAX_ASSET_CAPTIONS` (mặc định 20) clip/file; khi tắt ghi `disabled_no_ai`.
+- `GET /api/projects/{id}/clips?search=&favorite=` — tìm theo tên file, caption hoặc feature; `PATCH /api/clips/{id}` — sửa caption / đánh dấu yêu thích.
+- `POST /api/clips/{id}/proxy` → FFmpeg cắt đúng đoạn, scale 480p, libx264 ultrafast; tiến trình đọc từ `-progress pipe:1` và có nút hủy job.
+- Migration SQLite tự động thêm `clips.proxy_path` và `clips.favorite` cho DB đã tồn tại từ GĐ1/GĐ2.
+
 ## Chưa có (các giai đoạn sau)
 
 | GĐ | Nội dung |
 |---|---|
-| 3 | Asset Manager: tách cảnh, thumbnail, tìm kiếm, yêu thích |
 | 4 | AI Matching: embedding + hybrid scoring + duyệt/thay cảnh |
 | 5 | Editor + Export: FFmpeg filter_complex, proxy, phụ đề, nhạc, 4 tỷ lệ |
 | 6 | Test toàn hệ thống, tối ưu, hoàn thiện tài liệu |

@@ -1,4 +1,4 @@
-import type { AiHealth, Analysis, Health, Job, Media, Project } from "./types";
+import type { AiHealth, Analysis, Clip, Health, Job, Media, Project } from "./types";
 
 const API = "/api";
 
@@ -19,6 +19,14 @@ function jsonBody(body: unknown): RequestInit {
   };
 }
 
+function patchBody(body: unknown): RequestInit {
+  return {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
 export const api = {
   health: () => req<Health>("/health"),
   aiHealth: async () => parse<AiHealth>(await fetch("/ai/health")),
@@ -32,6 +40,20 @@ export const api = {
     analyze: (projectId: string, referenceId?: string) =>
       req<Job>(`/projects/${projectId}/analyze`, jsonBody({ reference_id: referenceId ?? null })),
     analysis: (projectId: string) => req<Analysis | null>(`/projects/${projectId}/analysis`),
+  },
+  clips: {
+    analyze: (projectId: string, assetIds?: string[]) =>
+      req<Job[]>(`/projects/${projectId}/assets/analyze`, jsonBody({ asset_ids: assetIds ?? null })),
+    list: (projectId: string, search?: string, favoriteOnly = false) => {
+      const params = new URLSearchParams();
+      if (search?.trim()) params.set("search", search.trim());
+      if (favoriteOnly) params.set("favorite", "true");
+      const suffix = params.toString();
+      return req<Clip[]>(`/projects/${projectId}/clips${suffix ? `?${suffix}` : ""}`);
+    },
+    patch: (clipId: string, body: { favorite?: boolean; caption?: string }) =>
+      req<Clip>(`/clips/${clipId}`, patchBody(body)),
+    proxy: (clipId: string) => req<Job>(`/clips/${clipId}/proxy`, { method: "POST" }),
   },
   upload: {
     reference: (projectId: string, file: File) => {
