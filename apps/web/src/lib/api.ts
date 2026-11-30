@@ -1,0 +1,48 @@
+import type { AiHealth, Health, Job, Media, Project } from "./types";
+
+const API = "/api";
+
+async function parse<T>(res: Response): Promise<T> {
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  return parse<T>(await fetch(API + path, init));
+}
+
+function jsonBody(body: unknown): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+export const api = {
+  health: () => req<Health>("/health"),
+  aiHealth: async () => parse<AiHealth>(await fetch("/ai/health")),
+  projects: {
+    list: () => req<Project[]>("/projects"),
+    create: (name: string) => req<Project>("/projects", jsonBody({ name })),
+  },
+  assets: (projectId: string) => req<Media[]>(`/projects/${projectId}/assets`),
+  upload: {
+    reference: (projectId: string, file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return req<Media>(`/projects/${projectId}/reference`, { method: "POST", body: fd });
+    },
+    assets: (projectId: string, files: File[]) => {
+      const fd = new FormData();
+      files.forEach((file) => fd.append("files", file));
+      return req<Media[]>(`/projects/${projectId}/assets`, { method: "POST", body: fd });
+    },
+  },
+  jobs: {
+    list: (projectId?: string) =>
+      req<Job[]>(`/jobs${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`),
+    cancel: (id: string) => req<{ job_id: string }>(`/jobs/${id}/cancel`, { method: "POST" }),
+    eventsUrl: (id: string) => `${API}/jobs/${id}/events`,
+  },
+};

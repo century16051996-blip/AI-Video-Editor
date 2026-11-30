@@ -1,0 +1,15 @@
+{
+  "name": "ai-video-recreator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Video Analyzer & Auto Video Recreator - local-first",
+  "scripts": {
+    "check": "python scripts/check_env.py",
+    "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1",
+    "dev:web": "npm --prefix apps/web run dev",
+    "api": "python -m uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000",
+    "ai": "python -m uvicorn apps.ai.main:app --reload --host 127.0.0.1 --port 8001",
+    "build:web": "npm --prefix apps/web run build",
+    "typecheck:web": "npm --prefix apps/web run typecheck"
+  }
+}

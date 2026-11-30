@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Ứng dụng (dữ liệu thật, không đưa vào repo)
+storage/
+data/
+.env
+*.db
+*.db-wal
+*.db-shm
+logs/
+
+# Hệ điều hành
+Thumbs.db
+desktop.ini
+.DS_Store
