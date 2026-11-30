@@ -3,7 +3,7 @@
 Ứng dụng local-first: phân tích video mẫu, quản lý nguyên liệu, so khớp cảnh và dựng video mới bằng FFmpeg.
 Mặc định **code-first** (không cần API key). AI là tùy chọn và chỉ chạy ở AI Service.
 
-> Trạng thái hiện tại: **Hoàn tất Giai đoạn 6** — toàn bộ luồng chạy end-to-end, đã kiểm tra bằng một lệnh. AI là tùy chọn.
+> Trạng thái hiện tại: **Hoàn tất Giai đoạn 6 + gói khởi động một nút & watcher** — bấm `START_APP.cmd` là lên web + API + AI + watcher. AI là tùy chọn.
 
 ## Yêu cầu
 
@@ -25,29 +25,49 @@ python scripts/check_env.py
 
 > Trên PowerShell, dùng `npm.cmd` (hoặc `cmd /c "npm.cmd ..."`). `npm.ps1` có thể bị chặn bởi ExecutionPolicy.
 
-## Chạy ứng dụng
+## Chạy ứng dụng — MỘT nút bật
+
+**Cách dễ nhất:** double-click file **`START_APP.cmd`** trong thư mục dự án. Một lần bấm là lên toàn bộ, tự mở trình duyệt.
+
+Hoặc dùng **một lệnh** trong PowerShell tại thư mục dự án:
 
 ```powershell
-npm run dev
+cmd /c "npm.cmd run dev"
 ```
 
-Lệnh trên khởi động 3 tiến trình:
+> Không dùng `npm run dev` trực tiếp trên PowerShell vì `npm.ps1` bị ExecutionPolicy chặn. `START_APP.cmd` đã xử lý giúp bạn.
+
+Lệnh trên khởi động **4 tiến trình** và tự mở web:
 
 | Thành phần | URL |
 |---|---|
-| Web (React + Vite) | http://127.0.0.1:5173 |
+| **Web (React + Vite)** | **http://127.0.0.1:5173** ← tự mở trình duyệt |
 | API (FastAPI) | http://127.0.0.1:8000/docs |
 | AI Service | http://127.0.0.1:8001/docs |
+| Watcher thư mục | chạy nền, không có cổng riêng |
 
-Chạy riêng từng phần:
+**Ctrl+C** trong cửa sổ đang chạy sẽ dừng cả 4 tiến trình (kể cả cây `cmd → npm → node` của Vite).
+
+Chạy riêng từng phần khi cần debug:
 
 ```powershell
-npm run api
-npm run ai
-npm run dev:web
+cmd /c "npm.cmd run api"
+cmd /c "npm.cmd run ai"
+cmd /c "npm.cmd run dev:web"
+python -m apps.api.folder_watcher
 ```
 
-Build web: `npm run build:web` → FastAPI có thể serve `apps/web/dist` ở giai đoạn sau.
+Build web: `cmd /c "npm.cmd run build:web"` → FastAPI có thể serve `apps/web/dist` ở giai đoạn sau.
+
+## Watcher tự động (không cần bấm "Phân tích")
+
+- Watcher quét `WATCH_DIR` (mặc định `./storage/incoming`, đệ quy), nhận `.mp4/.mov/.mkv/.webm/.avi/.m4v/.mpeg/.mpg`.
+- Mỗi `WATCH_INTERVAL_SEC=5s`: file mới (đã ổn định ghi `WATCH_MIN_AGE_SEC=2s`) được upload thành asset của project `WATCH_PROJECT_NAME` (mặc định **Auto Watch**).
+- Khi project có **>= `WATCH_MIN_VIDEOS=3` video**, watcher tự gọi `POST .../assets/analyze` cho các asset do nó import mà chưa phân tích. Job vẫn do JobRunner của API tạo/chạy, có tiến trình SSE thật.
+- Trạng thái lưu tại `data/watcher_state.json`: file đã import không bị nhập lại, asset đã analyze không bị chạy lại. Xóa file này nếu muốn import lại từ đầu.
+- Đổi thư mục/ngưỡng trong `.env`: `WATCH_DIR`, `WATCH_MIN_VIDEOS`, `WATCH_PROJECT_NAME`, `WATCH_INTERVAL_SEC`, `WATCH_MIN_AGE_SEC`.
+
+Cách dùng: chỉ cần copy video vào `storage\incoming`, ví dụ `storage\incoming\video1.mp4`, `video2.mp4`, `video3.mp4` — watcher tự nhập và tự phân tích; bạn mở trang Assets/Phân tích là thấy kết quả.
 
 ## Kiểm tra
 
@@ -69,12 +89,14 @@ python scripts/smoke_http.py
 ## Cấu trúc
 
 ```text
-apps/api/     FastAPI: projects, upload, job runner (SQLite + SSE + hủy), FFmpeg/OpenCV
+apps/api/     FastAPI: projects, upload, job runner (SQLite + SSE + hủy), FFmpeg/OpenCV,
+              folder_watcher.py (tự import + tự analyze)
 apps/ai/      AI Service: AIProvider (none|openai|gemini|ollama), quota
 apps/web/     React + TS + Tailwind, 8 trang
-scripts/      check_env.py, dev.ps1
-storage/      file người dùng (không commit)
-data/         app.db, log (không commit)
+scripts/      check_env.py, dev.ps1, smoke_http.py, verify.py
+START_APP.cmd double-click = khởi động toàn bộ + mở web
+storage/      file người dùng + incoming/ (không commit)
+data/         app.db, watcher_state.json, log (không commit)
 ```
 
 ## Cấu hình AI
